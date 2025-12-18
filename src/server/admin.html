@@ -194,6 +194,13 @@
                             Settings
                         </button>
                         <button
+                            onclick="showTab('oauth-tokens')"
+                            id="tab-oauth-tokens"
+                            class="w-full text-left px-4 py-3 rounded-lg hover:bg-gray-50 transition-colors text-[15px] text-gray-600"
+                        >
+                            OAuth Tokens
+                        </button>
+                        <button
                             onclick="showTab('test')"
                             id="tab-test"
                             class="w-full text-left px-4 py-3 rounded-lg hover:bg-gray-50 transition-colors text-[15px] text-gray-600"
@@ -2001,6 +2008,49 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- OAuth Tokens Tab -->
+                <div id="content-oauth-tokens" class="tab-content hidden">
+                    <h1 class="text-4xl font-bold mb-3">OAuth Tokens</h1>
+                    <p class="text-gray-600 text-lg mb-12">
+                        Manage your OAuth authentication tokens
+                    </p>
+
+                    <div class="card">
+                        <h2 class="text-xl font-bold mb-6">Your OAuth Tokens</h2>
+                        <p class="text-gray-600 mb-6">
+                            Manage your Claude Pro/Max OAuth authentication tokens
+                        </p>
+                        <div id="oauth-tokens-container-page">
+                            <div
+                                id="oauth-tokens-loading-page"
+                                class="text-center py-8"
+                            >
+                                <div class="text-gray-500">
+                                    Loading OAuth tokens...
+                                </div>
+                            </div>
+                            <div
+                                id="oauth-tokens-list-page"
+                                class="space-y-4 hidden"
+                            >
+                                <!-- OAuth tokens will be rendered here -->
+                            </div>
+                            <div
+                                id="oauth-tokens-empty-page"
+                                class="text-center py-8 hidden"
+                            >
+                                <div class="text-gray-500 mb-4">
+                                    No OAuth tokens found
+                                </div>
+                                <p class="text-sm text-gray-600 mb-4">
+                                    Add a provider with OAuth authentication
+                                    to see tokens here
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </main>
         </div>
 
@@ -2165,9 +2215,10 @@
                 });
 
                 // Show selected tab
-                document
-                    .getElementById("content-" + tab)
-                    .classList.remove("hidden");
+                const contentEl = document.getElementById("content-" + tab);
+                if (contentEl) {
+                    contentEl.classList.remove("hidden");
+                }
                 const tabBtn = document.getElementById("tab-" + tab);
                 if (tabBtn) {
                     tabBtn.classList.add("tab-active");
@@ -4051,11 +4102,19 @@
             }
 
             async function loadOAuthTokens() {
+                // Settings tab elements
                 const loadingEl = document.getElementById(
                     "oauth-tokens-loading",
                 );
                 const listEl = document.getElementById("oauth-tokens-list");
                 const emptyEl = document.getElementById("oauth-tokens-empty");
+
+                // OAuth Tokens tab elements
+                const loadingPageEl = document.getElementById(
+                    "oauth-tokens-loading-page",
+                );
+                const listPageEl = document.getElementById("oauth-tokens-list-page");
+                const emptyPageEl = document.getElementById("oauth-tokens-empty-page");
 
                 try {
                     const response = await fetch("/api/oauth/tokens");
@@ -4065,17 +4124,22 @@
 
                     const tokens = await response.json();
 
-                    loadingEl.classList.add("hidden");
+                    if (loadingEl) loadingEl.classList.add("hidden");
+                    if (loadingPageEl) loadingPageEl.classList.add("hidden");
 
                     if (tokens.length === 0) {
-                        emptyEl.classList.remove("hidden");
-                        listEl.classList.add("hidden");
+                        if (emptyEl) emptyEl.classList.remove("hidden");
+                        if (listEl) listEl.classList.add("hidden");
+                        if (emptyPageEl) emptyPageEl.classList.remove("hidden");
+                        if (listPageEl) listPageEl.classList.add("hidden");
                     } else {
-                        emptyEl.classList.add("hidden");
-                        listEl.classList.remove("hidden");
+                        if (emptyEl) emptyEl.classList.add("hidden");
+                        if (listEl) listEl.classList.remove("hidden");
+                        if (emptyPageEl) emptyPageEl.classList.add("hidden");
+                        if (listPageEl) listPageEl.classList.remove("hidden");
 
-                        // Render tokens
-                        listEl.innerHTML = tokens
+                        // Generate token HTML
+                        const tokenHTML = tokens
                             .map((token) => {
                                 const expiresAt = new Date(token.expires_at);
                                 const now = new Date();
@@ -4113,11 +4177,17 @@
                             `;
                             })
                             .join("");
+
+                        // Render to both Settings and OAuth Tokens tabs
+                        if (listEl) listEl.innerHTML = tokenHTML;
+                        if (listPageEl) listPageEl.innerHTML = tokenHTML;
                     }
                 } catch (error) {
                     console.error("Failed to load OAuth tokens:", error);
-                    loadingEl.innerHTML =
-                        '<div class="text-red-600">Failed to load OAuth tokens</div>';
+                    if (loadingEl) {
+                        loadingEl.innerHTML =
+                            '<div class="text-red-600">Failed to load OAuth tokens</div>';
+                    }
                 }
             }
 
