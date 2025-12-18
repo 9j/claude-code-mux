@@ -1279,6 +1279,24 @@
                                 </div>
                             </div>
 
+                            <!-- Step 3: Manage Accounts -->
+                            <div class="card">
+                                <h2 class="text-2xl font-bold mb-4">
+                                    Manage Accounts
+                                </h2>
+                                <p class="text-gray-600 mb-8">
+                                    Add multiple accounts to enable load balancing across credentials
+                                </p>
+
+                                <div id="accounts-container" class="space-y-4">
+                                    <!-- Accounts will be rendered here by JavaScript -->
+                                </div>
+
+                                <button type="button" id="add-account-btn" class="btn-secondary mt-4">
+                                    + Add Account
+                                </button>
+                            </div>
+
                             <!-- Step 4: Optional -->
                             <div class="card">
                                 <h2 class="text-2xl font-bold mb-4">
@@ -2295,8 +2313,11 @@
                                     ${authBadge}
                                 </div>
                                 <p class="text-gray-600 mb-4">${escapeHtml(provider.provider_type)}</p>
-                                <div class="text-sm text-gray-500">
+                                <div class="text-sm text-gray-500 mb-2">
                                     ${authStatus}
+                                </div>
+                                <div class="text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 inline-block">
+                                    📋 ${provider.accounts?.length || 1} account${provider.accounts?.length !== 1 ? 's' : ''}
                                 </div>
                             </div>
                             <div class="flex gap-2">
@@ -2419,6 +2440,16 @@
                     form.querySelector('[name="provider_name"]').value =
                         provider.name;
 
+                    // Pre-fill auth_type
+                    const authTypeRadio = form.querySelector(
+                        `input[name="auth_type"][value="${provider.auth_type}"]`,
+                    );
+                    if (authTypeRadio) {
+                        authTypeRadio.checked = true;
+                        // Trigger toggleAuthMethod to show/hide correct fields
+                        toggleAuthMethod();
+                    }
+
                     // For Vertex AI provider, fill project_id and location
                     if (provider.provider_type === "vertex-ai") {
                         const vertexProjectIdField =
@@ -2455,6 +2486,17 @@
                     );
                     if (submitBtn) {
                         submitBtn.textContent = "Edit Provider";
+                    }
+
+                    // Pre-fill accounts if they exist
+                    if (provider.accounts && provider.accounts.length > 0) {
+                        renderAccounts();
+                    } else {
+                        // Initialize empty accounts for new providers
+                        if (!provider.accounts) {
+                            provider.accounts = [];
+                        }
+                        renderAccounts();
                     }
                 }, 100);
             }
@@ -3388,6 +3430,40 @@
                         }
                     }
 
+                    // Collect accounts from form
+                    const accountElements = document.querySelectorAll('.account-item');
+                    const accounts = [];
+
+                    accountElements.forEach((elem, idx) => {
+                        const nameInput = elem.querySelector(`[name="account-name-${idx}"]`);
+                        const apiKeyInput = elem.querySelector(`[name="account-api-key-${idx}"]`);
+                        const enabledInput = elem.querySelector(`[name="account-enabled-${idx}"]`);
+
+                        if (nameInput && nameInput.value.trim()) {
+                            const account = {
+                                id: elem.dataset.accountId || generateUUID(),
+                                name: nameInput.value.trim(),
+                                enabled: enabledInput ? enabledInput.checked : true
+                            };
+
+                            // Add API key if present
+                            if (apiKeyInput && apiKeyInput.value) {
+                                account.api_key = apiKeyInput.value;
+                            }
+
+                            accounts.push(account);
+                        }
+                    });
+
+                    // Validate at least one account
+                    if (accounts.length === 0) {
+                        notifyError('Please add at least one account');
+                        return;
+                    }
+
+                    // Add accounts to provider data
+                    providerData.accounts = accounts;
+
                     try {
                         const isEditing = appState.editingProvider !== null;
 
@@ -3457,6 +3533,51 @@
                         notifyError("Failed to save provider");
                     }
                 });
+
+            document.getElementById("add-account-btn").addEventListener("click", function(e) {
+                e.preventDefault();
+
+                if (appState.editingProvider === null) {
+                    notifyError('Select a provider first');
+                    return;
+                }
+
+                const provider = appState.config.providers[appState.editingProvider];
+                if (!provider.accounts) {
+                    provider.accounts = [];
+                }
+
+                // Add new empty account
+                const newAccount = {
+                    id: generateUUID(),
+                    name: `Account ${provider.accounts.length + 1}`,
+                    enabled: true
+                };
+
+                provider.accounts.push(newAccount);
+                saveToLocalStorage(appState.config);
+                renderAccounts();
+                notifySuccess('New account added (not saved to server yet)');
+            });
+
+            // Handle auth type changes in provider form
+            function setupAuthTypeToggle() {
+                const authRadios = document.querySelectorAll('[name="auth_type"]');
+                authRadios.forEach(radio => {
+                    radio.addEventListener('change', function() {
+                        // Update account fields visibility
+                        setTimeout(() => {
+                            const isOAuth = document.querySelector('[name="auth_type"]:checked')?.value === 'oauth';
+                            document.querySelectorAll('.api-key-field').forEach(field => {
+                                field.style.display = isOAuth ? 'none' : 'block';
+                            });
+                            document.querySelectorAll('.oauth-field').forEach(field => {
+                                field.style.display = isOAuth ? 'block' : 'none';
+                            });
+                        }, 50);
+                    });
+                });
+            }
 
             async function restartServer() {
                 if (!confirm("Are you sure you want to restart the server?"))
@@ -4238,6 +4359,105 @@
                 notifySuccess("OAuth flow canceled");
             }
 
+            // Account Management Functions
+            function generateUUID() {
+                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                    const r = Math.random() * 16 | 0,
+                        v = c == 'x' ? r : (r & 0x3 | 0x8);
+                    return v.toString(16);
+                });
+            }
+
+            function createAccountItemHTML(index, account = {}) {
+                const isOAuth = document.querySelector('[name="auth_type"]:checked')?.value === 'oauth';
+
+                return `
+                    <div class="account-item border-2 border-gray-200 rounded-lg p-4" data-account-index="${index}">
+                        <div class="space-y-3">
+                            <!-- Account Name -->
+                            <div>
+                                <label class="block text-sm font-medium mb-1">Account Name</label>
+                                <input type="text"
+                                    name="account-name-${index}"
+                                    value="${account.name || ''}"
+                                    placeholder="e.g., Production, Backup"
+                                    class="w-full px-3 py-2 border rounded"/>
+                            </div>
+
+                            <!-- API Key Field (hidden for OAuth) -->
+                            <div class="api-key-field" style="display: ${isOAuth ? 'none' : 'block'}">
+                                <label class="block text-sm font-medium mb-1">API Key for this Account</label>
+                                <input type="password"
+                                    name="account-api-key-${index}"
+                                    value="${account.api_key || ''}"
+                                    placeholder="sk-..."
+                                    class="w-full px-3 py-2 border rounded"/>
+                            </div>
+
+                            <!-- OAuth Provider Info (hidden for API Key) -->
+                            <div class="oauth-field" style="display: ${!isOAuth ? 'none' : 'block'}">
+                                <label class="block text-sm font-medium mb-1">OAuth Status</label>
+                                <p class="text-sm text-gray-600">Connected via ${account.oauth_provider || 'OAuth'}</p>
+                            </div>
+
+                            <!-- Enabled Checkbox & Remove Button -->
+                            <div class="flex items-center gap-4">
+                                <label class="flex items-center gap-2">
+                                    <input type="checkbox"
+                                        name="account-enabled-${index}"
+                                        ${account.enabled !== false ? 'checked' : ''}
+                                        class="w-4 h-4"/>
+                                    <span class="text-sm">Enabled</span>
+                                </label>
+                                <button type="button"
+                                    class="remove-account-btn text-red-600 hover:text-red-800 text-sm"
+                                    data-account-index="${index}">
+                                    Remove
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            function renderAccounts() {
+                const container = document.getElementById('accounts-container');
+                const provider = appState.editingProvider !== null
+                    ? appState.config.providers[appState.editingProvider]
+                    : null;
+
+                const accounts = provider?.accounts || [];
+
+                container.innerHTML = '';
+
+                if (accounts.length === 0) {
+                    container.innerHTML = '<p class="text-gray-500 italic">No accounts added yet</p>';
+                } else {
+                    accounts.forEach((account, index) => {
+                        const html = createAccountItemHTML(index, account);
+                        container.insertAdjacentHTML('beforeend', html);
+                    });
+                }
+
+                // Attach remove button listeners
+                container.querySelectorAll('.remove-account-btn').forEach(btn => {
+                    btn.addEventListener('click', removeAccount);
+                });
+            }
+
+            function removeAccount(e) {
+                e.preventDefault();
+                const index = parseInt(e.target.dataset.accountIndex);
+                const provider = appState.config.providers[appState.editingProvider];
+
+                if (provider.accounts) {
+                    provider.accounts.splice(index, 1);
+                    saveToLocalStorage(appState.config);
+                    renderAccounts();
+                    notifySuccess('Account removed (not saved to server yet)');
+                }
+            }
+
             // Initialize
             window.addEventListener("DOMContentLoaded", async () => {
                 await loadConfig();
@@ -4247,6 +4467,7 @@
                 loadTestModels();
                 setupRouterAutoSave();
                 setupSettingsAutoSave();
+                setupAuthTypeToggle();
 
                 // Setup provider type change listeners to update OAuth label
                 const providerTypeInputs = document.querySelectorAll(

@@ -4,10 +4,24 @@ use crate::auth::TokenStore;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Provider registry that manages all configured providers
+/// Multi-account provider group tracking
+#[derive(Debug, Clone)]
+pub struct ProviderGroup {
+    /// Provider group name (e.g., "openai")
+    pub name: String,
+    /// List of account instance keys in order (e.g., ["openai::account-1", "openai::account-2"])
+    pub account_keys: Vec<String>,
+}
+
+/// Provider registry that manages all configured providers and their accounts
 pub struct ProviderRegistry {
-    /// Map of provider name -> provider instance
+    /// Map of account instance key -> provider instance (e.g., "openai::account-1" -> OpenAIProvider)
+    /// For single-account configs, key is just "provider_name"
+    /// For multi-account configs, key is "provider_name::account_name"
     providers: HashMap<String, Arc<Box<dyn AnthropicProvider>>>,
+    /// Map of provider name -> list of account instance keys for easy lookup
+    /// This enables quick access to all accounts of a provider
+    provider_groups: HashMap<String, ProviderGroup>,
     /// Map of model name -> provider name for fast lookup
     model_to_provider: HashMap<String, String>,
 }
@@ -17,6 +31,7 @@ impl ProviderRegistry {
     pub fn new() -> Self {
         Self {
             providers: HashMap::new(),
+            provider_groups: HashMap::new(),
             model_to_provider: HashMap::new(),
         }
     }
@@ -191,6 +206,23 @@ impl ProviderRegistry {
 
             // Add provider to registry
             registry.providers.insert(config.name.clone(), Arc::new(provider));
+
+            // Create provider group for multi-account support
+            // In Phase 1, we store the provider name as the key (single account per provider)
+            // In Phase 2, we'll refactor to create one instance per account
+            let account_keys = config
+                .get_or_create_accounts()
+                .iter()
+                .map(|acc| format!("{}::{}", config.name, acc.name))
+                .collect();
+
+            registry.provider_groups.insert(
+                config.name.clone(),
+                ProviderGroup {
+                    name: config.name.clone(),
+                    account_keys,
+                },
+            );
         }
 
         Ok(registry)
@@ -227,7 +259,25 @@ impl ProviderRegistry {
 
     /// List all providers
     pub fn list_providers(&self) -> Vec<String> {
-        self.providers.keys().cloned().collect()
+        self.provider_groups.keys().cloned().collect()
+    }
+
+    /// Get provider group by name
+    pub fn get_provider_group(&self, name: &str) -> Option<ProviderGroup> {
+        self.provider_groups.get(name).cloned()
+    }
+
+    /// Get all provider groups
+    pub fn list_provider_groups(&self) -> Vec<ProviderGroup> {
+        self.provider_groups.values().cloned().collect()
+    }
+
+    /// Get provider account keys for a provider name (for multi-account support)
+    pub fn get_provider_account_keys(&self, provider_name: &str) -> Vec<String> {
+        self.provider_groups
+            .get(provider_name)
+            .map(|g| g.account_keys.clone())
+            .unwrap_or_default()
     }
 }
 
