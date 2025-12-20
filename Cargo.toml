@@ -56,6 +56,8 @@ once_cell = "1"            # Lazy statics
 async-trait = "0.1"        # Async trait support
 dirs = "5"                 # User directories
 regex = "1"                # Regular expressions
+uuid = { version = "1", features = ["v4", "serde"] }  # UUID generation
+atomicwrites = "0.4"       # Atomic file writes for crash-safe persistence
 
 # OAuth & Auth
 oauth2 = "4"               # OAuth 2.0 client
@@ -73,6 +75,7 @@ nix = { version = "0.29", features = ["signal"] }  # Unix signals
 tokio-test = "0.4"
 mockito = "1"
 criterion = "0.5"          # Benchmarking
+tempfile = "3"             # Temporary files for tests
 
 # Property Testing
 proptest = "1"

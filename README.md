@@ -54,6 +54,8 @@ Claude Code → Claude Code Mux → Multiple AI Providers
 - 🌐 **Multi-Provider Support** - 18+ providers including OpenAI, Anthropic, Google Gemini/Vertex AI, Groq, ZenMux, etc.
 - ⚡️ **High Performance** - ~5MB RAM, <1ms routing overhead (Rust powered)
 - 🎯 **Unified API** - Full Anthropic Messages API compatibility
+- 🔀 **Multi-Account Load Balancing** - Distribute requests fairly across multiple accounts per provider
+- 📊 **Request Metrics** - Track usage statistics per account and provider
 
 ### 🚀 Advanced Features
 - 🔀 **Auto-mapping** - Regex-based model name transformation before routing (e.g., transform all `claude-*` to default model)
@@ -61,6 +63,8 @@ Claude Code → Claude Code Mux → Multiple AI Providers
 - 🤖 **Multi-Agent Support** - Dynamic model switching via `CCM-SUBAGENT-MODEL` tags
 - 📊 **Live Testing** - Built-in test interface to verify routing and responses
 - ⚙️ **Centralized Settings** - Dedicated Settings tab for regex pattern management
+- 💾 **Smart Account Rotation** - Automatic cycling through accounts to balance load
+- 🔄 **Persistent Configuration** - Account state persists across service restarts
 
 ## Screenshots
 
@@ -1029,8 +1033,15 @@ If `zai` fails → automatically falls back to `openrouter`. **No manual interve
 - [Design Principles](docs/design-principles.md) - Claude Code Mux design philosophy and UX guidelines
 - [URL-based State Management](docs/url-state-management.md) - Admin UI URL-based state management pattern
 - [LocalStorage-based State Management](docs/localstorage-state-management.md) - Admin UI localStorage-based client state management
+- [Multi-Account Load Balancing](PHASE2_COMPLETION_REPORT.md) - Guide to setting up and using multiple accounts
+- [Build & Deployment](BUILD_SUMMARY.md) - Build instructions and deployment guide
 
 ## Changelog
+
+### Latest Features
+- **Multi-Account Load Balancing** - Distribute requests fairly across multiple accounts per provider
+- **Request Metrics** - Track usage and performance per account
+- **Smart Account Rotation** - Automatic cycling with state persistence across restarts
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed release history or view [GitHub Releases](https://github.com/9j/claude-code-mux/releases) for downloads.
 
